@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>365 Reverse Savings Tracker (2027) — Together Edition</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for interactive visualizations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.22s ease-out forwards; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 pb-20">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-emerald-500 flex items-center justify-center text-white font-extrabold text-lg shadow-sm">
+              ₹
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
+                365 Reverse Savings Tracker <span class="text-indigo-600">2027</span>
+              </h1>
+              <p class="text-[11px] sm:text-xs text-slate-500">
+                ₹365 &rarr; ₹1 daily &bull; ₹66,795 each &bull; Combined: <span class="font-semibold text-slate-700" id="headerCombinedGoal">₹1,33,590</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Mobile Quick Actions -->
+          <div class="flex items-center gap-1.5 lg:hidden">
+            <button onclick="openSyncModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200">
+              Sync
+            </button>
+            <button onclick="exportData()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200">
+              Export
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabs & Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- View Switcher Pills -->
+          <div id="viewTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full"></div>
+
+          <button onclick="openAddPersonModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer">
+            + Add Person
+          </button>
+
+          <!-- Desktop Utility Controls -->
+          <div class="hidden lg:flex items-center gap-1.5 pl-2 ml-1 border-l border-slate-200">
+            <button onclick="openSyncModal()" id="btnSyncStatus" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer" title="Connect Firebase Firestore Room Code">
+              Cloud Sync
+            </button>
+            <button onclick="exportData()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition cursor-pointer" title="Download JSON backup">
+              Export JSON
+            </button>
+            <label class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition cursor-pointer" title="Restore from JSON backup">
+              Import JSON
+              <input type="file" accept="application/json" class="hidden" onchange="importData(event)" />
+            </label>
+            <button onclick="openResetModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 space-y-5">
+
+    <!-- Person Management Bar (shown in individual tabs) -->
+    <div id="personManageBar" class="hidden flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <span id="activePersonDot" class="w-3 h-3 rounded-full bg-indigo-600"></span>
+        <span class="text-xs sm:text-sm text-slate-500">Individual Tracker:</span>
+        <span id="activePersonLabel" class="text-sm font-bold text-slate-900">Me</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openRenameModal()" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 transition cursor-pointer">
+          Rename
+        </button>
+        <button id="btnRemovePerson" onclick="openRemovePersonModal()" class="px-3 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer hidden">
+          Remove
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Cards (6 metrics) -->
+    <section class="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
+      <div class="col-span-1 bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Collected</p>
+        <p id="statCollected" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-emerald-600 tracking-tight">₹0</p>
+        <p id="statCollectedSub" class="mt-1 text-[11px] text-slate-500 truncate">Ready to start</p>
+      </div>
+
+      <div class="col-span-1 bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Amount Left</p>
+        <p id="statLeft" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">₹1,33,590</p>
+        <p id="statGoalSub" class="mt-1 text-[11px] text-slate-500 truncate">Goal: ₹1,33,590</p>
+      </div>
+
+      <div class="col-span-1 bg-white rounded-2xl p-4 border border-amber-200 bg-amber-50/30 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">Catch-Up Bucket</p>
+        <p id="statCatchup" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-amber-600 tracking-tight">₹0</p>
+        <p id="statCatchupSub" class="mt-1 text-[11px] text-amber-700/80 truncate">0 partial/skipped</p>
+      </div>
+
+      <div class="col-span-1 bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Progress</p>
+          <span id="statPercentBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">0%</span>
+        </div>
+        <p id="statPercent" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-indigo-600 tracking-tight">0.0%</p>
+        <div class="mt-2 w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div id="statProgressBar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="col-span-1 bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Days Paid</p>
+        <p class="mt-1.5 text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          <span id="statDaysDone">0</span><span id="statDaysTotal" class="text-xs font-medium text-slate-400"> / 730</span>
+        </p>
+        <p id="statDaysSub" class="mt-1 text-[11px] text-slate-500 truncate">Full days completed</p>
+      </div>
+
+      <div class="col-span-1 bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Streak</p>
+        <p id="statStreak" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-orange-600 tracking-tight">0 🔥</p>
+        <p id="statStreakSub" class="mt-1 text-[11px] text-slate-500 truncate">Consecutive days</p>
+      </div>
+    </section>
+
+    <!-- Dynamic Motivation Banner + Milestone Badges -->
+    <section class="bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 rounded-2xl p-5 text-white shadow-md">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold">
+            <span id="bannerBadgeLabel">Together Motivation</span>
+          </div>
+          <h2 id="bannerHeadline" class="text-lg sm:text-xl font-extrabold tracking-tight">
+            Ready to crush 2027 together!
+          </h2>
+          <p id="bannerQuote" class="text-xs sm:text-sm text-indigo-100 max-w-2xl">
+            "Small daily steps—even partial payments—keep the habit alive. Roll over what you miss and clear it when payday arrives."
+          </p>
+          <div id="milestoneBadges" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+
+        <div id="bannerActionArea" class="flex flex-wrap items-center gap-2.5 shrink-0"></div>
+      </div>
+    </section>
+
+    <!-- Optional Interest Estimator Bar -->
+    <section class="bg-white rounded-2xl px-4 py-3.5 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="interestToggle" class="sr-only peer" onchange="renderAll()" />
+          <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+        </label>
+        <div>
+          <span class="text-xs sm:text-sm font-bold text-slate-900">Interest Estimator (Savings Account / RD / FD)</span>
+          <p class="text-[11px] text-slate-500">Estimate extra yield if you park saved cash instead of keeping it idle</p>
+        </div>
+      </div>
+
+      <div id="interestControls" class="flex flex-wrap items-center gap-4 opacity-50 pointer-events-none transition">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-slate-600">Rate:</span>
+          <input type="range" id="interestRate" min="0" max="8" step="0.5" value="6" oninput="updateInterestDisplay()" class="w-28 sm:w-36 accent-emerald-600 cursor-pointer" />
+          <span id="interestRateLabel" class="text-xs font-bold text-emerald-700 w-10">6.0%</span>
+        </div>
+        <div class="px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+          Est. Extra: <span id="interestEarnedVal">₹0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Combined Head-to-Head + Donut Chart -->
+    <section id="combinedSection" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col">
+        <div class="mb-3">
+          <h3 class="text-base font-bold text-slate-900">Contribution Split</h3>
+          <p class="text-xs text-slate-500">Share of total collected so far</p>
+        </div>
+        <div class="relative h-56 w-full flex-1">
+          <canvas id="donutChart"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Head-to-Head Comparison</h3>
+            <p class="text-xs text-slate-500">Tap a person to open their individual daily log</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">₹66,795 target each</span>
+        </div>
+        <div id="headToHeadCards" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- Charts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Monthly Saved vs Target</h3>
+            <p class="text-xs text-slate-500">Actual paid amounts compared to monthly goal</p>
+          </div>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">2027</span>
+        </div>
+        <div class="relative h-64 sm:h-72 w-full">
+          <canvas id="monthlyChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Cumulative Savings Curve</h3>
+            <p class="text-xs text-slate-500">Actual pace vs ideal front-loaded trajectory</p>
+          </div>
+          <span id="cumGoalBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">₹1,33,590 Goal</span>
+        </div>
+        <div class="relative h-64 sm:h-72 w-full">
+          <canvas id="cumulativeChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Catch-Up Bucket Action Card -->
+    <section id="catchupCard" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 text-[10px] font-bold uppercase tracking-wider">Catch-Up Bucket</span>
+            <span id="catchupCountBadge" class="text-xs font-semibold text-amber-800">0 days pending shortfall</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-amber-950 mt-1">
+            Overdue / Rolled Over Balance: <span id="catchupCardAmount">₹0</span>
+          </h3>
+          <p class="text-xs text-amber-800/90 mt-0.5">
+            Drop any extra cash here to automatically pay off your oldest partial or skipped days first.
+          </p>
+        </div>
+        <button onclick="openCatchupModal()" class="px-5 py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs sm:text-sm hover:bg-amber-700 shadow-sm transition cursor-pointer shrink-0">
+          + Log Catch-Up Payment
+        </button>
+      </div>
+    </section>
+
+    <!-- Shared Goals & Milestones -->
+    <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Shared Goals</h3>
+          <p id="goalsSubtitle" class="text-xs text-slate-500">Auto-filled from Combined Total Collected pool</p>
+        </div>
+        <button onclick="openGoalModal()" class="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition cursor-pointer shadow-sm">
+          + Add Goal
+        </button>
+      </div>
+      <div id="goalsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Daily Logging Grid -->
+    <section id="dailyGridSection" class="hidden bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Daily Tick-Off & Flexible Logging (2027)</h3>
+          <p class="text-xs text-slate-500">Quick-check for full payment, or click <strong>Edit</strong> for partial payment / rollover.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnMarkMonthPaid" onclick="markCurrentMonthPaid()" class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition cursor-pointer hidden">
+            ✓ Mark Entire Month Paid
+          </button>
+          <button id="btnClearMonth" onclick="clearCurrentMonth()" class="px-3.5 py-2 rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200 text-xs font-medium transition cursor-pointer hidden">
+            Clear Month
+          </button>
+        </div>
+      </div>
+
+      <div id="monthFilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-3"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 mb-4 text-xs">
+        <span id="monthSummaryText" class="font-semibold text-slate-700">Showing January</span>
+        <span id="monthSummaryAmount" class="font-bold text-indigo-700">Saved ₹0 / ₹10,850</span>
+      </div>
+
+      <div id="daysGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"></div>
+    </section>
+
+    <!-- Mobile Utility Footer -->
+    <section class="flex lg:hidden items-center justify-center gap-2.5 pt-2">
+      <button onclick="exportData()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 shadow-sm">
+        Export JSON
+      </button>
+      <label class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 shadow-sm cursor-pointer">
+        Import JSON
+        <input type="file" accept="application/json" class="hidden" onchange="importData(event)" />
+      </label>
+      <button onclick="openResetModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200">
+        Reset
+      </button>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none"></div>
+
+  <!-- Modal Backdrop -->
+  <div id="modalBackdrop" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div id="modalContent" class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6 animate-fade-up"></div>
+  </div>
+
+  <!-- Firebase Firestore Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    // =========================================================
+    // 1. CONSTANTS & 2027 CALENDAR
+    // =========================================================
+    const STORAGE_KEY = 'reverse_savings_365_2027_v2';
+    const SYNC_META_KEY = 'reverse_savings_365_2027_sync_v1';
+    const PERSON_GOAL = 66795; // Sum of 365 down to 1
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const PALETTE = ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444'];
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAig01LPvHF2NXQzPxIIYKNDN12864Ux0dc",
+      authDomain: "savings-tracker-2027.firebaseapp.com",
+      projectId: "savings-tracker-2027",
+      storageBucket: "savings-tracker-2027.firebasestorage.app",
+      messagingSenderId: "906610476283",
+      appId: "1:906610476283:web:ee8d44b6eac2c14370dae6"
+    };
+
+    const DAYS_2027 = [];
+    const MONTHLY_TARGETS = new Array(12).fill(0);
+    const CUMULATIVE_TARGETS = new Array(12).fill(0);
+
+    (function buildCalendar2027() {
+      const start = new Date(2027, 0, 1);
+      for (let i = 0; i < 365; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const month = d.getMonth();
+        const day = d.getDate();
+        const amount = 365 - i;
+        const key = `${d.getFullYear()}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        DAYS_2027.push({
+          index: i,
+          key,
+          month,
+          dayOfMonth: day,
+          dayOfWeek: DAY_NAMES[d.getDay()],
+          amount,
+          label: `${MONTH_NAMES[month]} ${day}`
+        });
+        MONTHLY_TARGETS[month] += amount;
+      }
+      let run = 0;
+      for (let m = 0; m < 12; m++) {
+        run += MONTHLY_TARGETS[m];
+        CUMULATIVE_TARGETS[m] = run;
+      }
+    })();
+
+    // =========================================================
+    // 2. STATE & PERSISTENCE
+    // =========================================================
+    const DEFAULT_STATE = {
+      activeView: 'combined',
+      selectedFilter: 'Jan',
+      participants: [
+        { id: 'p_me', name: 'Me', color: PALETTE[0], entries: {} },
+        { id: 'p_partner', name: 'Partner', color: PALETTE[1], entries: {} }
+      ],
+      goals: [
+        { id: 'g_goa', title: 'Goa Trip', target: 25000 },
+        { id: 'g_emerg', title: 'Emergency Buffer', target: 60000 },
+        { id: 'g_gadget', title: 'Gadget Fund', target: 40000 }
+      ]
+    };
+
+    let state = loadState();
+    let donutChart = null;
+    let monthlyChart = null;
+    let cumulativeChart = null;
+
+    let cloudDb = null;
+    let cloudUnsub = null;
+    let suppressCloudPush = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.participants) || !parsed.participants.length) {
+          return structuredClone(DEFAULT_STATE);
+        }
+        return { ...structuredClone(DEFAULT_STATE), ...parsed };
+      } catch (e) {
+        console.warn('Resetting corrupt state:', e);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Could not save state:', e);
+      }
+      pushToFirestore();
+    }
+
+    // =========================================================
+    // 3. FIRESTORE CLOUD SYNC
+    // =========================================================
+    function loadSyncConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(SYNC_META_KEY) || 'null');
+      } catch {
+        return null;
+      }
+    }
+
+    function updateSyncButtonLabel(roomName) {
+      const btn = document.getElementById('btnSyncStatus');
+      if (!btn) return;
+      if (roomName) {
+        btn.textContent = `Synced: ${roomName}`;
+        btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer';
+      } else {
+        btn.textContent = 'Cloud Sync';
+        btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer';
+      }
+    }
+
+    function parseFirebaseConfig(raw) {
+      const trimmed = (raw || '').trim();
+      if (!trimmed) return DEFAULT_FIREBASE_CONFIG;
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        const normalized = trimmed
+          .replace(/const\s+firebaseConfig\s*=\s*/i, '')
+          .replace(/;\s*$/, '')
+          .replace(/([{,\s])([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+          .replace(/'/g, '"');
+        return JSON.parse(normalized);
+      }
+    }
+
+    function openSyncModal() {
+      const saved = loadSyncConfig() || {};
+      const defaultConfigText = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+      openModal(`
+        <h3 class="text-base font-extrabold text-slate-900">Firestore Cloud Sync</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Use the same Room Code on both devices to sync live.</p>
+        <div class="mt-3 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Room Code</label>
+            <input id="syncRoomInput" type="text" value="${escapeHTML(saved.room || 'together-2027')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">firebaseConfig (pre-filled)</label>
+            <textarea id="syncConfigInput" rows="6" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono">${escapeHTML(saved.rawConfig || defaultConfigText)}</textarea>
+          </div>
+          <div class="flex justify-between gap-2 pt-1">
+            <button onclick="disconnectCloudSync()" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 text-xs font-semibold cursor-pointer">Disconnect</button>
+            <div class="flex gap-2">
+              <button onclick="closeModal()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+              <button onclick="connectCloudSync()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">Connect & Sync</button>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    function connectCloudSync() {
+      const room = (document.getElementById('syncRoomInput').value || '').trim();
+      const rawConfig = (document.getElementById('syncConfigInput').value || '').trim();
+      if (!room) return showToast('Enter a Room Code');
+
+      let config;
+      try {
+        config = parseFirebaseConfig(rawConfig);
+      } catch {
+        return showToast('Could not parse firebaseConfig');
+      }
+
+      localStorage.setItem(SYNC_META_KEY, JSON.stringify({ room, rawConfig }));
+      closeModal();
+      startFirestoreListener(config, room);
+    }
+
+    function startFirestoreListener(config, room) {
+      if (cloudUnsub) {
+        cloudUnsub();
+        cloudUnsub = null;
+      }
+      if (!firebase.apps.length) {
+        firebase.initializeApp(config);
+      }
+      cloudDb = firebase.firestore();
+      const docRef = cloudDb.collection('savings_rooms').doc(room);
+
+      cloudUnsub = docRef.onSnapshot((snap) => {
+        if (snap.exists) {
+          const remote = snap.data()?.state;
+          if (remote && Array.isArray(remote.participants)) {
+            suppressCloudPush = true;
+            state = { ...structuredClone(DEFAULT_STATE), ...remote };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderAll();
+            suppressCloudPush = false;
+          }
+        } else {
+          pushToFirestore();
+        }
+        updateSyncButtonLabel(room);
+        showToast(`Live synced: ${room}`);
+      }, (err) => {
+        console.error(err);
+        showToast('Firestore sync error—check rules/config');
+      });
+    }
+
+    function pushToFirestore() {
+      if (suppressCloudPush || !cloudDb) return;
+      const saved = loadSyncConfig();
+      if (!saved?.room) return;
+      cloudDb.collection('savings_rooms').doc(saved.room).set({
+        state,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).catch((err) => console.error('Push failed:', err));
+    }
+
+    function disconnectCloudSync() {
+      if (cloudUnsub) cloudUnsub();
+      cloudUnsub = null;
+      cloudDb = null;
+      localStorage.removeItem(SYNC_META_KEY);
+      updateSyncButtonLabel(null);
+      closeModal();
+      showToast('Switched to Local Only');
+    }
+
+    function initCloudSyncFromSaved() {
+      const saved = loadSyncConfig();
+      if (!saved?.room) return;
+      try {
+        startFirestoreListener(parseFirebaseConfig(saved.rawConfig), saved.room);
+      } catch (e) {
+        console.warn('Saved Firebase config invalid:', e);
+      }
+    }
+
+    // =========================================================
+    // 4. CALCULATIONS
+    // =========================================================
+    function formatINR(num) {
+      return '₹' + Math.round(num).toLocaleString('en-IN');
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getDayEntry(person, day) {
+      const e = person.entries[day.key];
+      if (!e) return { paid: 0, status: 'pending' };
+      return {
+        paid: Math.max(0, Math.min(day.amount, Number(e.paid) || 0)),
+        status: e.status || 'pending'
+      };
+    }
+
+    function getPersonStats(person) {
+      let collected = 0;
+      let paidDaysCount = 0;
+      let catchupBalance = 0;
+      let catchupDaysCount = 0;
+      const monthlySaved = new Array(12).fill(0);
+      let latestActiveIdx = -1;
+
+      for (const day of DAYS_2027) {
+        const entry = getDayEntry(person, day);
+        collected += entry.paid;
+        monthlySaved[day.month] += entry.paid;
+
+        if (entry.status === 'paid' || entry.paid >= day.amount) {
+          paidDaysCount++;
+          latestActiveIdx = day.index;
+        } else if (entry.status === 'partial') {
+          catchupBalance += (day.amount - entry.paid);
+          catchupDaysCount++;
+          latestActiveIdx = day.index;
+        } else if (entry.status === 'rolled') {
+          catchupBalance += day.amount;
+          catchupDaysCount++;
+        }
+      }
+
+      let streak = 0;
+      if (latestActiveIdx !== -1) {
+        for (let i = latestActiveIdx; i >= 0; i--) {
+          const e = getDayEntry(person, DAYS_2027[i]);
+          if (e.paid > 0) streak++;
+          else break;
+        }
+      }
+
+      const cumulative = [];
+      let run = 0;
+      for (let m = 0; m < 12; m++) {
+        run += monthlySaved[m];
+        cumulative.push(run);
+      }
+
+      return {
+        collected,
+        left: Math.max(0, PERSON_GOAL - collected),
+        catchupBalance,
+        catchupDaysCount,
+        paidDaysCount,
+        streak,
+        percent: (collected / PERSON_GOAL) * 100,
+        monthlySaved,
+        cumulative
+      };
+    }
+
+    function getCombinedStats() {
+      const count = state.participants.length;
+      const goal = PERSON_GOAL * count;
+      let collected = 0;
+      let catchupBalance = 0;
+      let catchupDaysCount = 0;
+      let paidDaysCount = 0;
+      let maxStreak = 0;
+      const monthlySaved = new Array(12).fill(0);
+      const personStats = [];
+
+      for (const p of state.participants) {
+        const st = getPersonStats(p);
+        personStats.push({ person: p, stats: st });
+        collected += st.collected;
+        catchupBalance += st.catchupBalance;
+        catchupDaysCount += st.catchupDaysCount;
+        paidDaysCount += st.paidDaysCount;
+        if (st.streak > maxStreak) maxStreak = st.streak;
+        for (let m = 0; m < 12; m++) monthlySaved[m] += st.monthlySaved[m];
+      }
+
+      const cumulative = [];
+      let run = 0;
+      for (let m = 0; m < 12; m++) {
+        run += monthlySaved[m];
+        cumulative.push(run);
+      }
+
+      return {
+        goal,
+        collected,
+        left: Math.max(0, goal - collected),
+        catchupBalance,
+        catchupDaysCount,
+        paidDaysCount,
+        totalPossibleDays: 365 * count,
+        streak: maxStreak,
+        percent: (collected / goal) * 100,
+        monthlySaved,
+        cumulative,
+        personStats
+      };
+    }
+
+    function getActivePerson() {
+      if (state.activeView === 'combined') return null;
+      return state.participants.find(p => p.id === state.activeView) || state.participants[0];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('translate-y-16', 'opacity-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.add('translate-y-16', 'opacity-0');
+      }, 2400);
+    }
+
+    function estimateInterest(monthlyDeposits, annualRatePct) {
+      const r = annualRatePct / 100 / 12;
+      let interest = 0;
+      for (let m = 0; m < 12; m++) {
+        const monthsRemaining = 12 - m;
+        interest += monthlyDeposits[m] * r * monthsRemaining;
+      }
+      return interest;
+    }
+
+    // =========================================================
+    // 5. RENDERING
+    // =========================================================
+    function renderAll() {
+      const combined = getCombinedStats();
+      document.getElementById('headerCombinedGoal').textContent = formatINR(combined.goal);
+
+      renderTabs();
+      renderSummary(combined);
+      renderBanner(combined);
+      renderInterestEstimator(combined);
+      renderCombinedSection(combined);
+      renderCharts(combined);
+      renderGoals(combined);
+      renderCatchupCard();
+      renderMonthFilters();
+      renderDailyGrid();
+    }
+
+    function renderTabs() {
+      const container = document.getElementById('viewTabs');
+      const isComb = state.activeView === 'combined';
+
+      let html = `
+        <button onclick="switchView('combined')"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer border ${
+            isComb
+              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+          }">
+          <span>Combined (${state.participants.length})</span>
+        </button>
+      `;
+
+      for (const p of state.participants) {
+        const active = !isComb && state.activeView === p.id;
+        html += `
+          <button onclick="switchView('${p.id}')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer border ${
+              active
+                ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }">
+            <span class="w-2 h-2 rounded-full" style="background:${p.color}"></span>
+            <span>${escapeHTML(p.name)}</span>
+          </button>
+        `;
+      }
+      container.innerHTML = html;
+
+      const manageBar = document.getElementById('personManageBar');
+      if (isComb) {
+        manageBar.classList.add('hidden');
+        manageBar.classList.remove('flex');
+      } else {
+        const p = getActivePerson();
+        manageBar.classList.remove('hidden');
+        manageBar.classList.add('flex');
+        document.getElementById('activePersonDot').style.background = p.color;
+        document.getElementById('activePersonLabel').textContent = p.name;
+        const rm = document.getElementById('btnRemovePerson');
+        if (state.participants.length > 1) rm.classList.remove('hidden');
+        else rm.classList.add('hidden');
+      }
+    }
+
+    function renderSummary(combined) {
+      const isComb = state.activeView === 'combined';
+      const st = isComb ? combined : getPersonStats(getActivePerson());
+      const goal = isComb ? combined.goal : PERSON_GOAL;
+      const totalDays = isComb ? combined.totalPossibleDays : 365;
+
+      document.getElementById('statCollected').textContent = formatINR(st.collected);
+      document.getElementById('statCollectedSub').textContent = isComb
+        ? `Pooled from ${state.participants.length} people`
+        : `${getActivePerson().name}'s saved total`;
+      document.getElementById('statLeft').textContent = formatINR(st.left);
+      document.getElementById('statGoalSub').textContent = `Goal: ${formatINR(goal)}`;
+      document.getElementById('statCatchup').textContent = formatINR(st.catchupBalance);
+      document.getElementById('statCatchupSub').textContent = `${st.catchupDaysCount} partial/skipped`;
+      document.getElementById('statPercent').textContent = `${st.percent.toFixed(1)}%`;
+      document.getElementById('statPercentBadge').textContent = `${st.percent.toFixed(0)}%`;
+      document.getElementById('statProgressBar').style.width = `${Math.min(100, st.percent)}%`;
+      document.getElementById('statDaysDone').textContent = st.paidDaysCount;
+      document.getElementById('statDaysTotal').textContent = ` / ${totalDays}`;
+      document.getElementById('statDaysSub').textContent = `${st.paidDaysCount} full days`;
+      document.getElementById('statStreak').textContent = `${st.streak} 🔥`;
+      document.getElementById('statStreakSub').textContent = st.streak === 1 ? '1 day active' : `${st.streak} days active`;
+    }
+
+    function renderBanner(combined) {
+      const isComb = state.activeView === 'combined';
+      const st = isComb ? combined : getPersonStats(getActivePerson());
+      const pct = st.percent;
+
+      let headline = 'Ready to crush 2027 together!';
+      let quote = '"Small daily steps—even partial payments—keep the habit alive. Roll over what you miss and clear it when payday arrives."';
+      if (pct >= 100) {
+        headline = 'Goal crushed! Full 2027 reverse challenge complete!';
+        quote = '"Discipline compound-interests into freedom. Enjoy every rupee you built."';
+      } else if (pct >= 50) {
+        headline = 'Past the halfway mark—momentum is on your side!';
+        quote = '"The hardest ₹300+ days are behind you. Keep the streak breathing."';
+      } else if (pct > 0) {
+        headline = 'Great start—every ticked day is proof.';
+        quote = '"Consistency beats perfection. Use the Catch-Up Bucket whenever cash is tight."';
+      }
+
+      document.getElementById('bannerBadgeLabel').textContent = isComb ? 'Together Motivation' : `${getActivePerson().name}'s Pace`;
+      document.getElementById('bannerHeadline').textContent = headline;
+      document.getElementById('bannerQuote').textContent = quote;
+
+      const milestones = [
+        { label: '10%', ok: pct >= 10 },
+        { label: '25%', ok: pct >= 25 },
+        { label: '50%', ok: pct >= 50 },
+        { label: '75%', ok: pct >= 75 },
+        { label: '100%', ok: pct >= 100 }
+      ];
+      document.getElementById('milestoneBadges').innerHTML = milestones.map(m => `
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+          m.ok ? 'bg-white text-indigo-700' : 'bg-white/15 text-white/75'
+        }">${m.ok ? '✓ ' : ''}${m.label}</span>
+      `).join('');
+
+      const actionArea = document.getElementById('bannerActionArea');
+      if (isComb) {
+        actionArea.innerHTML = `
+          <button onclick="switchView('${state.participants[0].id}')" class="px-4 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold hover:bg-indigo-50 transition cursor-pointer shadow-sm">
+            Log ${escapeHTML(state.participants[0].name)}'s Days
+          </button>
+        `;
+      } else {
+        const nextDay = DAYS_2027.find(d => getDayEntry(getActivePerson(), d).status === 'pending');
+        actionArea.innerHTML = nextDay ? `
+          <button onclick="quickPayDay('${nextDay.key}')" class="px-4 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold hover:bg-indigo-50 transition cursor-pointer shadow-sm">
+            Quick Pay ${nextDay.label} (${formatINR(nextDay.amount)})
+          </button>
+        ` : '';
+      }
+    }
+
+    function renderInterestEstimator(combined) {
+      const enabled = document.getElementById('interestToggle').checked;
+      const controls = document.getElementById('interestControls');
+      if (enabled) {
+        controls.classList.remove('opacity-50', 'pointer-events-none');
+      } else {
+        controls.classList.add('opacity-50', 'pointer-events-none');
+      }
+      updateInterestDisplay(combined);
+    }
+
+    function updateInterestDisplay(cachedCombined) {
+      const combined = cachedCombined || getCombinedStats();
+      const isComb = state.activeView === 'combined';
+      const st = isComb ? combined : getPersonStats(getActivePerson());
+      const rate = parseFloat(document.getElementById('interestRate').value) || 0;
+      document.getElementById('interestRateLabel').textContent = `${rate.toFixed(1)}%`;
+      const est = estimateInterest(st.monthlySaved, rate);
+      document.getElementById('interestEarnedVal').textContent = formatINR(est);
+    }
+
+    function renderCombinedSection(combined) {
+      const section = document.getElementById('combinedSection');
+      if (state.activeView !== 'combined') {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+
+      const cards = document.getElementById('headToHeadCards');
+      cards.innerHTML = combined.personStats.map(({ person, stats }) => `
+        <div onclick="switchView('${person.id}')" class="p-4 rounded-xl border border-slate-200 hover:border-indigo-300 bg-slate-50/60 hover:bg-indigo-50/40 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full" style="background:${person.color}"></span>
+              <span class="font-bold text-sm text-slate-900">${escapeHTML(person.name)}</span>
+            </div>
+            <span class="text-xs font-extrabold text-indigo-700">${stats.percent.toFixed(1)}%</span>
+          </div>
+          <div class="flex items-baseline justify-between text-xs text-slate-600 mb-2">
+            <span class="font-bold text-emerald-700">${formatINR(stats.collected)}</span>
+            <span>${stats.paidDaysCount}/365 days &bull; ${stats.streak}🔥</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${Math.min(100, stats.percent)}%;background:${person.color}"></div>
+          </div>
+          ${stats.catchupBalance > 0 ? `<p class="mt-2 text-[11px] font-semibold text-amber-700">Catch-up due: ${formatINR(stats.catchupBalance)}</p>` : ''}
+        </div>
+      `).join('');
+
+      const donutCtx = document.getElementById('donutChart').getContext('2d');
+      if (donutChart) donutChart.destroy();
+      const values = combined.personStats.map(x => x.stats.collected);
+      const hasData = values.some(v => v > 0);
+      donutChart = new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: combined.personStats.map(x => x.person.name),
+          datasets: [{
+            data: hasData ? values : [1],
+            backgroundColor: hasData ? combined.personStats.map(x => x.person.color) : ['#e2e8f0'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderCharts(combined) {
+      const isComb = state.activeView === 'combined';
+      const st = isComb ? combined : getPersonStats(getActivePerson());
+      const scale = isComb ? state.participants.length : 1;
+      const goal = PERSON_GOAL * scale;
+
+      document.getElementById('cumGoalBadge').textContent = `${formatINR(goal)} Goal`;
+
+      const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+      if (monthlyChart) monthlyChart.destroy();
+      monthlyChart = new Chart(monthlyCtx, {
+        type: 'bar',
+        data: {
+          labels: MONTH_NAMES,
+          datasets: [
+            {
+              label: 'Target',
+              data: MONTHLY_TARGETS.map(v => v * scale),
+              backgroundColor: '#e2e8f0',
+              borderRadius: 6
+            },
+            {
+              label: 'Saved',
+              data: st.monthlySaved,
+              backgroundColor: '#4f46e5',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const cumCtx = document.getElementById('cumulativeChart').getContext('2d');
+      if (cumulativeChart) cumulativeChart.destroy();
+      cumulativeChart = new Chart(cumCtx, {
+        type: 'line',
+        data: {
+          labels: MONTH_NAMES,
+          datasets: [
+            {
+              label: 'Ideal Pace',
+              data: CUMULATIVE_TARGETS.map(v => v * scale),
+              borderColor: '#94a3b8',
+              borderDash: [5, 5],
+              tension: 0.3,
+              pointRadius: 2
+            },
+            {
+              label: 'Actual',
+              data: st.cumulative,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function renderGoals(combined) {
+      const pool = combined.collected;
+      const grid = document.getElementById('goalsGrid');
+      if (!state.goals.length) {
+        grid.innerHTML = `<p class="text-xs text-slate-500 col-span-full">No shared goals yet. Click "+ Add Goal" to create one.</p>`;
+        return;
+      }
+      grid.innerHTML = state.goals.map(g => {
+        const pct = Math.min(100, (pool / Math.max(1, g.target)) * 100);
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-sm text-slate-900">${escapeHTML(g.title)}</h4>
+                <p class="text-xs text-slate-500 mt-0.5">Target: ${formatINR(g.target)}</p>
+              </div>
+              <button onclick="deleteGoal('${g.id}')" class="text-xs text-slate-400 hover:text-rose-600 cursor-pointer" title="Delete goal">&times;</button>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] font-semibold mb-1">
+                <span class="text-emerald-700">${formatINR(Math.min(pool, g.target))}</span>
+                <span class="text-slate-600">${pct.toFixed(0)}%</span>
+              </div>
+              <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCatchupCard() {
+      const card = document.getElementById('catchupCard');
+      if (state.activeView === 'combined') {
+        card.classList.add('hidden');
+        return;
+      }
+      const st = getPersonStats(getActivePerson());
+      card.classList.remove('hidden');
+      document.getElementById('catchupCountBadge').textContent = `${st.catchupDaysCount} days pending shortfall`;
+      document.getElementById('catchupCardAmount').textContent = formatINR(st.catchupBalance);
+    }
+
+    function renderMonthFilters() {
+      const section = document.getElementById('dailyGridSection');
+      if (state.activeView === 'combined') {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+
+      const filters = ['All', 'Pending', 'Catch-Up', ...MONTH_NAMES];
+      const container = document.getElementById('monthFilters');
+      container.innerHTML = filters.map(f => {
+        const active = state.selectedFilter === f;
+        return `
+          <button onclick="setFilter('${f}')"
+            class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer border ${
+              active
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+            }">${f}</button>
+        `;
+      }).join('');
+
+      const isMonth = MONTH_NAMES.includes(state.selectedFilter);
+      document.getElementById('btnMarkMonthPaid').classList.toggle('hidden', !isMonth);
+      document.getElementById('btnClearMonth').classList.toggle('hidden', !isMonth);
+    }
+
+    function renderDailyGrid() {
+      const person = getActivePerson();
+      if (!person) return;
+
+      const filter = state.selectedFilter;
+      const monthIdx = MONTH_NAMES.indexOf(filter);
+
+      let filteredDays = DAYS_2027;
+      if (monthIdx !== -1) {
+        filteredDays = DAYS_2027.filter(d => d.month === monthIdx);
+        const saved = filteredDays.reduce((sum, d) => sum + getDayEntry(person, d).paid, 0);
+        const target = MONTHLY_TARGETS[monthIdx];
+        document.getElementById('monthSummaryText').textContent = `Showing ${MONTH_FULL[monthIdx]} 2027 (${filteredDays.length} days)`;
+        document.getElementById('monthSummaryAmount').textContent = `Saved ${formatINR(saved)} / ${formatINR(target)}`;
+      } else if (filter === 'Pending') {
+        filteredDays = DAYS_2027.filter(d => getDayEntry(person, d).status === 'pending');
+        document.getElementById('monthSummaryText').textContent = `Pending Days (${filteredDays.length})`;
+        document.getElementById('monthSummaryAmount').textContent = '';
+      } else if (filter === 'Catch-Up') {
+        filteredDays = DAYS_2027.filter(d => {
+          const st = getDayEntry(person, d).status;
+          return st === 'partial' || st === 'rolled';
+        });
+        document.getElementById('monthSummaryText').textContent = `Partial / Rolled-Over Days (${filteredDays.length})`;
+        document.getElementById('monthSummaryAmount').textContent = '';
+      } else {
+        document.getElementById('monthSummaryText').textContent = 'All 365 Days of 2027';
+        document.getElementById('monthSummaryAmount').textContent = '';
+      }
+
+      const grid = document.getElementById('daysGrid');
+      grid.innerHTML = filteredDays.map(day => {
+        const entry = getDayEntry(person, day);
+        const isPaid = entry.status === 'paid' || entry.paid >= day.amount;
+        const isPartial = entry.status === 'partial';
+        const isRolled = entry.status === 'rolled';
+
+        let cardClass = 'bg-white border-slate-200';
+        let badge = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Pending</span>`;
+        if (isPaid) {
+          cardClass = 'bg-emerald-50/70 border-emerald-200';
+          badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">Paid</span>`;
+        } else if (isPartial) {
+          cardClass = 'bg-amber-50/70 border-amber-300';
+          badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">Partial ${formatINR(entry.paid)}</span>`;
+        } else if (isRolled) {
+          cardClass = 'bg-violet-50/70 border-violet-300';
+          badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-600 text-white">Rolled</span>`;
+        }
+
+        return `
+          <div class="p-3 rounded-xl border ${cardClass} flex flex-col justify-between gap-2.5 transition">
+            <div class="flex items-start justify-between gap-1">
+              <div>
+                <p class="text-xs font-bold text-slate-900">${day.label} <span class="text-[10px] font-normal text-slate-400">${day.dayOfWeek}</span></p>
+                <p class="text-sm font-extrabold text-indigo-700 mt-0.5">${formatINR(day.amount)}</p>
+              </div>
+              ${badge}
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="quickPayDay('${day.key}')" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                isPaid
+                  ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                  : 'bg-slate-900 text-white hover:bg-slate-800'
+              }">${isPaid ? '✓ Done' : 'Mark Paid'}</button>
+              <button onclick="openDayModal('${day.key}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">
+                Edit
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // 6. ACTIONS & MODALS
+    // =========================================================
+    function switchView(view) {
+      state.activeView = view;
+      saveState();
+      renderAll();
+    }
+
+    function setFilter(filter) {
+      state.selectedFilter = filter;
+      saveState();
+      renderMonthFilters();
+      renderDailyGrid();
+    }
+
+    function quickPayDay(key) {
+      const person = getActivePerson();
+      if (!person) return;
+      const day = DAYS_2027.find(d => d.key === key);
+      if (!day) return;
+      const current = getDayEntry(person, day);
+      if (current.status === 'paid' || current.paid >= day.amount) {
+        delete person.entries[key];
+        showToast(`Cleared ${day.label}`);
+      } else {
+        person.entries[key] = { paid: day.amount, status: 'paid' };
+        showToast(`Marked ${day.label} paid (${formatINR(day.amount)})`);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function markCurrentMonthPaid() {
+      const person = getActivePerson();
+      const monthIdx = MONTH_NAMES.indexOf(state.selectedFilter);
+      if (!person || monthIdx === -1) return;
+      for (const day of DAYS_2027) {
+        if (day.month === monthIdx) {
+          person.entries[day.key] = { paid: day.amount, status: 'paid' };
+        }
+      }
+      saveState();
+      renderAll();
+      showToast(`Marked all of ${MONTH_FULL[monthIdx]} paid!`);
+    }
+
+    function clearCurrentMonth() {
+      const person = getActivePerson();
+      const monthIdx = MONTH_NAMES.indexOf(state.selectedFilter);
+      if (!person || monthIdx === -1) return;
+      for (const day of DAYS_2027) {
+        if (day.month === monthIdx) delete person.entries[day.key];
+      }
+      saveState();
+      renderAll();
+      showToast(`Cleared ${MONTH_FULL[monthIdx]}`);
+    }
+
+    function openModal(html) {
+      const backdrop = document.getElementById('modalBackdrop');
+      document.getElementById('modalContent').innerHTML = html;
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modalBackdrop') closeModal();
+    });
+
+    function openDayModal(key) {
+      const person = getActivePerson();
+      const day = DAYS_2027.find(d => d.key === key);
+      if (!person || !day) return;
+      const entry = getDayEntry(person, day);
+
+      openModal(`
+        <h3 class="text-base font-extrabold text-slate-900">${day.label}, 2027 — ${escapeHTML(person.name)}</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Target amount: <strong>${formatINR(day.amount)}</strong></p>
+        <div class="mt-4 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paid (₹)</label>
+            <input id="dayPaidInput" type="number" min="0" max="${day.amount}" value="${entry.paid}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button onclick="saveDayModal('${key}', 'paid', ${day.amount})" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Full Paid</button>
+            <button onclick="saveDayModalFromInput('${key}', 'partial')" class="py-2 rounded-xl bg-amber-500 text-white text-xs font-bold cursor-pointer">Partial</button>
+            <button onclick="saveDayModal('${key}', 'rolled', 0)" class="py-2 rounded-xl bg-violet-600 text-white text-xs font-bold cursor-pointer">Roll Over</button>
+          </div>
+          <button onclick="saveDayModal('${key}', 'pending', 0)" class="w-full py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Reset to Pending</button>
+        </div>
+      `);
+    }
+
+    function saveDayModal(key, status, amount) {
+      const person = getActivePerson();
+      if (!person) return;
+      if (status === 'pending') delete person.entries[key];
+      else person.entries[key] = { paid: Number(amount) || 0, status };
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Updated day entry');
+    }
+
+    function saveDayModalFromInput(key, status) {
+      const val = Number(document.getElementById('dayPaidInput').value) || 0;
+      saveDayModal(key, status, val);
+    }
+
+    function openCatchupModal() {
+      const person = getActivePerson();
+      if (!person) return;
+      const st = getPersonStats(person);
+      openModal(`
+        <h3 class="text-base font-extrabold text-slate-900">Log Catch-Up Payment</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Current bucket: <strong>${formatINR(st.catchupBalance)}</strong></p>
+        <div class="mt-4 space-y-3">
+          <input id="catchupAmountInput" type="number" min="1" placeholder="Enter extra ₹ to apply" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+            <button onclick="applyCatchupPayment()" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer">Apply to Oldest Days</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function applyCatchupPayment() {
+      const person = getActivePerson();
+      let remaining = Number(document.getElementById('catchupAmountInput').value) || 0;
+      if (!person || remaining <= 0) return;
+
+      for (const day of DAYS_2027) {
+        if (remaining <= 0) break;
+        const entry = getDayEntry(person, day);
+        if (entry.status === 'partial' || entry.status === 'rolled') {
+          const gap = day.amount - entry.paid;
+          const apply = Math.min(gap, remaining);
+          const newPaid = entry.paid + apply;
+          person.entries[day.key] = {
+            paid: newPaid,
+            status: newPaid >= day.amount ? 'paid' : 'partial'
+          };
+          remaining -= apply;
+        }
+      }
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Catch-up payment applied!');
+    }
+
+    function openAddPersonModal() {
+      openModal(`
+        <h3 class="text-base font-extrabold text-slate-900">Add Person</h3>
+        <div class="mt-3 space-y-3">
+          <input id="newPersonName" type="text" placeholder="e.g., Mom, Brother, Roommate" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+            <button onclick="addPerson()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">Add</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function addPerson() {
+      const name = (document.getElementById('newPersonName').value || '').trim();
+      if (!name) return;
+      const id = 'p_' + Date.now();
+      const color = PALETTE[state.participants.length % PALETTE.length];
+      state.participants.push({ id, name, color, entries: {} });
+      state.activeView = id;
+      saveState();
+      closeModal();
+      renderAll();
+      showToast(`Added ${name}`);
+    }
+
+    function openRenameModal() {
+      const person = getActivePerson();
+      if (!person) return;
+      openModal(`
+        <h3 class="text-base font-extrabold text-slate-900">Rename Tracker</h3>
+        <div class="mt-3 space-y-3">
+          <input id="renameInput" type="text" value="${escapeHTML(person.name)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+            <button onclick="saveRename()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">Save</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveRename() {
+      const person = getActivePerson();
+      const name = (document.getElementById('renameInput').value || '').trim();
+      if (!person || !name) return;
+      person.name = name;
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Renamed');
+    }
+
+    function openRemovePersonModal() {
+      const person = getActivePerson();
+      if (!person || state.participants.length <= 1) return;
+      openModal(`
+        <h3 class="text-base font-extrabold text-rose-600">Remove ${escapeHTML(person.name)}?</h3>
+        <p class="text-xs text-slate-500 mt-1">This deletes their individual saved entries from this browser.</p>
+        <div class="mt-4 flex justify-end gap-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button onclick="removePerson('${person.id}')" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer">Remove</button>
+        </div>
+      `);
+    }
+
+    function removePerson(id) {
+      state.participants = state.participants.filter(p => p.id !== id);
+      state.activeView = 'combined';
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Person removed');
+    }
+
+    function openGoalModal() {
+      openModal(`
+        <h3 class="text-base font-extrabold text-slate-900">Add Shared Goal</h3>
+        <div class="mt-3 space-y-3">
+          <input id="goalTitle" type="text" placeholder="Goal title (e.g., Japan Trip)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input id="goalTarget" type="number" min="100" placeholder="Target amount in ₹" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+            <button onclick="addGoal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">Save Goal</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function addGoal() {
+      const title = (document.getElementById('goalTitle').value || '').trim();
+      const target = Number(document.getElementById('goalTarget').value) || 0;
+      if (!title || target <= 0) return;
+      state.goals.push({ id: 'g_' + Date.now(), title, target });
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Goal added');
+    }
+
+    function deleteGoal(id) {
+      state.goals = state.goals.filter(g => g.id !== id);
+      saveState();
+      renderAll();
+      showToast('Goal removed');
+    }
+
+    function openResetModal() {
+      openModal(`
+        <h3 class="text-base font-extrabold text-rose-600">Reset All Data?</h3>
+        <p class="text-xs text-slate-500 mt-1">Export a JSON backup first if you want to keep your entries.</p>
+        <div class="mt-4 flex justify-end gap-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button onclick="resetAllData()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer">Reset Everything</button>
+        </div>
+      `);
+    }
+
+    function resetAllData() {
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Reset to defaults');
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `savings-tracker-2027-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported JSON backup');
+    }
+
+    function importData(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.participants)) throw new Error('Invalid format');
+          state = { ...structuredClone(DEFAULT_STATE), ...parsed };
+          saveState();
+          renderAll();
+          showToast('Imported JSON backup');
+        } catch (e) {
+          showToast('Invalid JSON file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Boot
+    renderAll();
+    initCloudSyncFromSaved();
+  </script>
+</body>
+</html>
+
